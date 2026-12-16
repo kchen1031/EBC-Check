@@ -2,41 +2,86 @@
 % Please edit documentation in R/get_data.R
 \name{get_data}
 \alias{get_data}
-\title{Get dataset, fitted G_hat, sampler functions, and feature transform}
+\title{Get a dataset with its refitting routine, samplers and feature transform}
 \usage{
 get_data(paper, dataset)
 }
 \arguments{
-\item{paper}{Character string identifying the paper (see Details)}
+\item{paper}{Character string identifying the paper (see Details).}
 
-\item{dataset}{Character string identifying the dataset within the paper}
+\item{dataset}{Character string identifying the dataset within the paper.}
 }
 \value{
-A list with elements:
+A list with elements
 \describe{
-\item{data}{The observed dataset as a data frame}
-\item{X_obs}{The observed statistic(s) to pass to eb_calibration_check,
-on the same scale as likelihood_sampler output (vector or matrix)}
-\item{G_hat}{The fitted empirical Bayes prior (structure varies by model)}
-\item{prior_sampler}{function(n): draws n samples of theta from G_hat}
-\item{likelihood_sampler}{function(theta): draws one pseudo-observation
-per element of theta, on the NATURAL scale (raw counts / values)}
-\item{feature_transform}{function(x): maps natural-scale observations to
-the scale on which the energy statistic is computed}
+\item{data}{The observed data.}
+\item{X_obs}{Observed data on the natural scale (vector or matrix).}
+\item{fit_prior}{\verb{function(x)}: refits the prior to \code{x} and returns a prior
+sampler \verb{function(n)}, or a list with \code{prior_sampler} and
+\code{likelihood_sampler} when the likelihood has estimated parameters.}
+\item{likelihood_sampler}{\verb{function(theta)}: one observation per latent
+value, on the natural scale, under the likelihood fitted to \code{X_obs}.}
+\item{feature_transform}{\verb{function(x)}: scale on which the energy
+distance is computed.}
+\item{prior_sampler, G_hat}{The prior fitted to \code{X_obs} (for plots and
+inspection; the test itself uses \code{fit_prior}).}
+\item{theory}{Which of the paper's results apply.}
+\item{notes}{Data and model caveats.}
 }
 }
 \description{
-Get dataset, fitted G_hat, sampler functions, and feature transform
+Returns everything \code{\link[=eb_calibration_check]{eb_calibration_check()}} needs to run the refitted test
+on one dataset and empirical Bayes method from the literature. The fitting
+routine is returned as \code{fit_prior}, a function that refits the prior to any
+dataset of the same size, so that every reference dataset is refitted the
+same way as the observed one (Algorithm 1).
 }
+\details{
+Supported combinations:
+\preformatted{
+  get_data("Willwerscheid", "wOBA_normal" | "wOBA_unimodal" | "wOBA_npmle")
+  get_data("Koenker", "Norberg" | "Flies")
+  get_data("Narasimhan", "Surgery" | "Shakespeare")
+  get_data("Gu", "baseball")
+  get_data("Baek", "brainvessel" | "hardcandy" | "deathnotice" | "traffic" |
+                   "microbial" | "shakespeare")
+  get_data("Jana", "hockey_npmle" | "hockey_hellinger" | "hockey_chisquare")
+  get_data("You", "STAR_gaussian" | "STAR_npmle")
+  get_data("Wang", "arizona" | "framingham")
+  get_data("DickerZhao", "golub_all" | "golub_aml")
+}
+}
+\section{Unit-specific nuisance values}{
+
+Known per-unit values (standard errors, exposures, trial counts, strata) are
+held fixed by position: the i-th unit of every dataset, observed or
+simulated, uses the i-th observed value. The samplers therefore require
+\code{length(theta) == length(X_obs)} (or \code{nrow}). Where such values exist, the
+feature transform appends them to the data, so that the energy distance
+compares the augmented vectors \eqn{(X_i, \nu_i)} (Supplement, Remark S4).
+}
+
+\section{Theory}{
+
+Element \code{theory} states which results of the paper cover the case.
+Theorem 2 (consistency) covers every case whose routine converges under the
+model and under the alternative. Theorem 1 (validity) is verified only for
+parametric Z-estimators at interior points and for the grid NPMLE with all
+true weights positive; for the general NPMLE and neural-g, the size of the
+test is supported by simulation only.
+}
+
 \examples{
 \dontrun{
-bundle <- get_data("Willwerscheid", "wOBA")
-result <- eb_calibration_check(
-  X_obs              = bundle$X_obs,
-  prior_sampler      = bundle$prior_sampler,
-  likelihood_sampler = bundle$likelihood_sampler,
-  feature_transform  = bundle$feature_transform
-)
+b <- get_data("Willwerscheid", "wOBA_normal")
+res <- eb_calibration_check(
+  X_obs              = b$X_obs,
+  fit_prior          = b$fit_prior,
+  likelihood_sampler = b$likelihood_sampler,
+  feature_transform  = b$feature_transform,
+  B = 199, seed = 1)
+print(res)
+b$theory
 }
 
 }
