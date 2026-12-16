@@ -506,7 +506,7 @@ energy_distance_1d <- function(x, y) {
     s <- sort(s); m <- length(s)
     sum((2 * seq_len(m) - m - 1) * s)
   }
-  nx <- length(x); ny <- length(y)
+  nx <- as.numeric(length(x)); ny <- as.numeric(length(y))  # nx * ny overflows integers above n = 46,340
   Wx <- half_sum(x); Wy <- half_sum(y)
   cross <- half_sum(c(x, y)) - Wx - Wy        # sum_{i,j} |x_i - y_j|
   2 * cross / (nx * ny) - 2 * Wx / nx^2 - 2 * Wy / ny^2
