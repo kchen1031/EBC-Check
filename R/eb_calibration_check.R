@@ -176,8 +176,6 @@ eb_calibration_check <- function(X_obs,
     stop("`packages` must be NULL or a character vector of package names.",
          call. = FALSE)
   backend <- parallel_backend(cores)
-  if (!requireNamespace("energy", quietly = TRUE))
-    stop("Package 'energy' is required. Install it with install.packages('energy').")
 
   X_obs <- as_dataset(X_obs)
   n     <- n_units(X_obs)
@@ -494,9 +492,13 @@ n_units <- function(x) if (is.matrix(x)) nrow(x) else length(x)
 energy_distance <- function(X, Y) {
   X <- as.matrix(X); Y <- as.matrix(Y)
   if (ncol(X) == 1L) return(energy_distance_1d(X[, 1L], Y[, 1L]))
-  nx <- nrow(X); ny <- nrow(Y)
-  e  <- energy::eqdist.e(rbind(X, Y), sizes = c(nx, ny))
-  unname(e) * (nx + ny) / (nx * ny)
+  ## Compiled sums of pairwise distances (src/edist.c): the same value as
+  ## energy::eqdist.e(rbind(X, Y), c(nx, ny)) * (nx + ny) / (nx * ny), up to
+  ## rounding, without the (nx + ny) x (nx + ny) distance matrix.
+  storage.mode(X) <- "double"; storage.mode(Y) <- "double"
+  nx <- as.numeric(nrow(X)); ny <- as.numeric(nrow(Y))
+  s  <- .Call(edist_sums, X, Y)
+  2 * s[1] / (nx * ny) - s[2] / nx^2 - s[3] / ny^2
 }
 
 # Exact O(n log n) energy distance for univariate samples, via sorting:
